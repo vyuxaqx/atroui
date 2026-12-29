@@ -1,5 +1,16 @@
 -- ==========================================================================
+-- ATROPINE V12 (Maze) - CZESC UI (interfejs)
+-- Ladowana przez AtropineV12_Maze_Logic.lua (loadstring + readfile).
+-- Zwraca na koncu tabele API dla czesci Logic oraz wspolny stan _S.
+-- Zawiera: uslugi/stan wspolny (Store, uiState), motywy i kolory, czcionki,
+-- zapis/odczyt configu, okno glowne, tlo, naglowek, TOP ISLAND, sidebar,
+-- zakladki, strony, grupy, kontrolki (toggle, slider, gear panel, keybox,
+-- dropdown), powiadomienia, palete kolorow i RGB picker, przycisk Unload,
+-- pokazywanie/ukrywanie UI oraz wiersze keybindow w Config.
+-- ==========================================================================
+
 local _S = {}
+--Note: dont use notes
 local Store = {} -- dawne zmienne lokalne (limit Lua: 200)
 local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
@@ -311,14 +322,12 @@ uiState.teamMode = false
 uiState.rootSizeOn = false
 uiState.rootSize = 12 -- adjustable hitbox size, matching main.lua's default
 uiState.rootShow = true -- Show Hitbox: when false the enlarged hitbox stays invisible
-uiState.alOpts = { lighting = true, textures = true, shadows = true, effects = true, water = true, players = true }
 uiState.dangerOpts = { knife = true, gun = true, bomb = true, molotov = false, lockpick = false, baseballbat = false, beartrap = false, taser = false, seeker = true, yard = true }
 uiState.dangerKeys = { "knife", "gun", "bomb", "molotov", "lockpick", "baseballbat", "beartrap", "taser", "seeker", "yard" }
 uiState.fbOpts = { fog = true, shadows = true, effects = true, daytime = true, tint = true }
 uiState.fbKeys = { "fog", "shadows", "effects", "daytime", "tint" }
 uiState.fbLevel = 0.47 -- poziom jasnosci Full Bright (0.1 - 1)
 uiState.shiftTap = false     -- Home > Automation > Shift Lock (tymczasowy keybind shiftlocka = lewy Shift); zawsze startuje wylaczony, nie jest zapisywany do configu
-uiState.alKeys = { "lighting", "textures", "shadows", "effects", "water", "players" }
 uiState.SETTINGS_FILE = "duels_settings.txt"
 uiState.LEGACY_SETTINGS_FILE = "duels_debug_blacklist_v2.txt" -- stara nazwa pliku (migrowana raz przy starcie)
 uiState.BG_DEFAULT_ID = "97956180825423"
@@ -590,6 +599,7 @@ function uiState.buildConfigText(withToggles)
     table.insert(lines, "aimapproach=" .. tostring(uiState.aimApproach))
     table.insert(lines, "aimease=" .. tostring(uiState.aimEase))
     table.insert(lines, "aimfollow=" .. tostring(uiState.aimFollow))
+    table.insert(lines, "aimdrunk=" .. (uiState.aimDrunk == true and "1" or "0"))
     table.insert(lines, "aimpredxz=" .. tostring(uiState.aimPredXZ))
     table.insert(lines, "aimpredy=" .. tostring(uiState.aimPredY))
     table.insert(lines, "fireredirect=" .. tostring(uiState.fireRedirect))
@@ -690,9 +700,7 @@ function uiState.buildConfigText(withToggles)
     table.insert(lines, "rootsize=" .. tostring(uiState.rootSize or 12))
     table.insert(lines, "rootshow=" .. (uiState.rootShow ~= false and "1" or "0"))
     table.insert(lines, "povmousefaker=" .. (uiState.povMouseFaker ~= false and "1" or "0"))
-    for _, key in ipairs(uiState.alKeys) do
-        table.insert(lines, "al_" .. key .. "=" .. (uiState.alOpts[key] and "1" or "0"))
-    end
+
     for _, key in ipairs(uiState.dangerKeys) do
         table.insert(lines, "dg_" .. key .. "=" .. (uiState.dangerOpts[key] and "1" or "0"))
     end
@@ -869,6 +877,8 @@ function uiState.parseConfigText(content, fromConfig)
                     if v then
                         uiState.aimFollow = math.clamp(v, 0, 30)
                     end
+                elseif key == "aimdrunk" then
+                    uiState.aimDrunk = value == "1" or value == "true"
                 elseif key == "aimpredxz" or key == "aimpred" then
                     local v = tonumber(value)
                     if v then
@@ -1093,8 +1103,7 @@ function uiState.parseConfigText(content, fromConfig)
                     uiState.keysEspShowDistance = value == "1"
                 elseif key == "rootsizeon" then
                     uiState.rootSizeOn = value == "1"
-                elseif key and key:sub(1, 3) == "al_" and uiState.alOpts[key:sub(4)] ~= nil then
-                    uiState.alOpts[key:sub(4)] = value == "1"
+
                 elseif key and key:sub(1, 3) == "dg_" and uiState.dangerOpts[key:sub(4)] ~= nil then
                     uiState.dangerOpts[key:sub(4)] = value == "1"
                 elseif key and key:sub(1, 3) == "fb_" and uiState.fbOpts[key:sub(4)] ~= nil then
@@ -3227,6 +3236,7 @@ do
     end
     uiState.islandContent = content
     uiState.islandTitle = title
+    uiState.islandTitleWidth = titleW
     uiState.islandTitleGradient = titleGradient
     uiState.islandDividers = {}
     local function newDivider(parent)
@@ -3376,15 +3386,15 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
     -- Szersza kolumna dla "Expires:" (data YYYY-MM-DD), reszta po rowno.
     local COLUMN_WEIGHTS = { 1, 1, 1, 1, 1, 1, 1, 2.10 }
     local COLUMN_POS, COLUMN_SIZE = {}, {}
+    local COLUMN_WEIGHT_TOTAL = 0
+    for _, weight in ipairs(COLUMN_WEIGHTS) do
+        COLUMN_WEIGHT_TOTAL += weight
+    end
     do
-        local total = 0
-        for _, weight in ipairs(COLUMN_WEIGHTS) do
-            total += weight
-        end
         local acc = 0
         for i, weight in ipairs(COLUMN_WEIGHTS) do
-            COLUMN_POS[i] = acc / total
-            COLUMN_SIZE[i] = weight / total
+            COLUMN_POS[i] = acc / COLUMN_WEIGHT_TOTAL
+            COLUMN_SIZE[i] = weight / COLUMN_WEIGHT_TOTAL
             acc += weight
         end
     end
@@ -3478,9 +3488,20 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         { col = countryCol, key = "Globe" },
         { col = pingCol, key = "Cloud" },
     }
+    local COLUMN_ENTRIES = {
+        { label = dayLabel, iconCol = dayCol },
+        { label = aliveLabel, iconCol = aliveCol },
+        { label = timeLabel, iconCol = timeCol },
+        { label = keysLabel, iconCol = keysCol },
+        { label = countryLabel, iconCol = countryCol },
+        { label = pingLabel, iconCol = pingCol },
+        { label = fpsLabel },
+        { label = expiryLabel },
+    }
     -- bardzo cienkie linie oddzielajace kolumny (spacing od gory i dolu)
+    local columnDividers = {}
     for i = 1, COLUMNS - 1 do
-        uiState.addIslandColumnDivider(COLUMN_POS[i + 1])
+        columnDividers[i] = uiState.addIslandColumnDivider(COLUMN_POS[i + 1])
     end
 
     dayLabel.Text = ""
@@ -3498,6 +3519,89 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
             return valueText
         end
         return title .. ' ' .. valueText
+    end
+
+    -- Auto-szerokosc islandu: kazda kolumna dostaje tyle miejsca, ile potrzebuje
+    -- jej aktualny tekst (np. dluzsza nazwa kraju), a reszta zostaje przy
+    -- bazowych proporcjach. Minimalna szerokosc islandu to 780 px.
+    local ISLAND_MIN_WIDTH = 780
+    local ISLAND_SIDE_PADDING = 16
+    local islandMeasureCache = {}
+    local function stripIslandRichText(text)
+        local plain = tostring(text or ""):gsub("<[^>]->", "")
+        plain = plain:gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&amp;", "&")
+        return plain
+    end
+    local function measureIslandText(plain)
+        if plain == "" then
+            return 0
+        end
+        local ok, bounds = pcall(FontKit.measure, plain, 12, FontKit.SemiBold, Vector2.new(2000, 40))
+        if ok and bounds and bounds.X then
+            return bounds.X
+        end
+        return #plain * 7
+    end
+    local function resizeIsland()
+        local titleW = uiState.islandTitleWidth or 72
+        local metaW = titleW + 6 + 1 + 6 -- tytul + padding + divider + padding
+        local baseStatsW = math.max(1, ISLAND_MIN_WIDTH - ISLAND_SIDE_PADDING - metaW)
+        local widths = {}
+        local totalW = 0
+        for i, entry in ipairs(COLUMN_ENTRIES) do
+            local weight = COLUMN_WEIGHTS[i] or 1
+            local baseW = baseStatsW * weight / COLUMN_WEIGHT_TOTAL
+            local iconVisible = entry.iconCol ~= nil and entry.iconCol.icon.Visible == true
+            local iconW = 0
+            if iconVisible then
+                iconW = entry.iconCol.icon.Size.X.Offset + 3
+            end
+            local plain = stripIslandRichText(entry.label.Text)
+            local cache = islandMeasureCache[i]
+            local textW
+            if cache and cache.plain == plain and cache.iconW == iconW then
+                textW = cache.textW
+            else
+                textW = measureIslandText(plain)
+                islandMeasureCache[i] = { plain = plain, iconW = iconW, textW = textW }
+            end
+            local requiredW = math.ceil(textW + iconW) + 10
+            widths[i] = math.max(baseW, requiredW)
+            totalW += widths[i]
+        end
+        local x = 0
+        for i, entry in ipairs(COLUMN_ENTRIES) do
+            local w = widths[i]
+            local target = entry.iconCol and entry.iconCol.cell or entry.label
+            target.Position = UDim2.new(0, x, 0, 0)
+            target.Size = UDim2.new(0, w, 1, 0)
+            x += w
+            if columnDividers[i] then
+                columnDividers[i].Position = UDim2.new(0, x, 0.5, 0)
+            end
+        end
+        statsHolder.Size = UDim2.new(0, totalW, 1, 0)
+        islandFrame.Size = UDim2.new(0, totalW + ISLAND_SIDE_PADDING + metaW, 0, 26)
+    end
+    local islandResizeQueued = false
+    local islandResizeRunning = false
+    local function requestIslandResize()
+        islandResizeQueued = true
+        if islandResizeRunning then
+            return
+        end
+        islandResizeRunning = true
+        task.spawn(function()
+            task.wait()
+            while islandResizeQueued do
+                islandResizeQueued = false
+                local ok, err = pcall(resizeIsland)
+                if not ok then
+                    warn("[Atropine] Island resize error:", err)
+                end
+            end
+            islandResizeRunning = false
+        end)
     end
 
     -- Seconds left until the next day, or nil if the attributes are not set yet.
@@ -3554,6 +3658,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         if dayText ~= lastDayText then
             lastDayText = dayText
             dayLabel.Text = dayText
+            requestIslandResize()
         end
     end
     -- Keys: liczba kluczy z HUD Hunt (PlayerGui.ServerIdHUD.HuntLane40.Hunt40.Total).
@@ -3642,6 +3747,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         if text ~= lastKeysText then
             lastKeysText = text
             keysLabel.Text = text
+            requestIslandResize()
         end
     end
     -- Time: refreshed every 5 seconds. DistributedGameTime is in seconds; show whole minutes.
@@ -3652,6 +3758,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         if timeText ~= lastTimeText then
             lastTimeText = timeText
             timeLabel.Text = timeText
+            requestIslandResize()
         end
     end
     local lastAliveText
@@ -3665,6 +3772,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         if text ~= lastAliveText then
             lastAliveText = text
             aliveLabel.Text = text
+            requestIslandResize()
         end
     end
     -- Country: jednorazowy reverse geocode z MatchServerLon / MatchServerLat.
@@ -3677,6 +3785,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         if countryText ~= lastCountryText then
             lastCountryText = countryText
             countryLabel.Text = countryText
+            requestIslandResize()
         end
     end
     local refreshPing
@@ -3853,6 +3962,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
                 'FPS: <font color="#%s"><b>%d</b></font>',
                 fpsColor(fps):ToHex(), fps
             )
+            requestIslandResize()
         end
         refreshPing = paintPingFps
         paintPingFps()
