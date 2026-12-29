@@ -1,12 +1,15 @@
 -- ==========================================================================
 -- ATROPINE V12 (Maze) - CZESC UI (interfejs)
+-- Ladowana przez AtropineV12_Maze_Logic.lua (loadstring + readfile).
+-- Zwraca na koncu tabele API dla czesci Logic oraz wspolny stan _S.
 -- Zawiera: uslugi/stan wspolny (Store, uiState), motywy i kolory, czcionki,
 -- zapis/odczyt configu, okno glowne, tlo, naglowek, TOP ISLAND, sidebar,
--- zakladki, strony, grupy, wszystkie kontrolki (toggle, slider, gear panel,
--- keybox, dropdown), powiadomienia, palete kolorow i RGB picker,
--- przycisk Unload, pokazywanie/ukrywanie UI oraz wiersze keybindow w Config.
--- Plik nie jest samodzielny - uruchamiaj przez loader: AtropineV12_Maze.lua
+-- zakladki, strony, grupy, kontrolki (toggle, slider, gear panel, keybox,
+-- dropdown), powiadomienia, palete kolorow i RGB picker, przycisk Unload,
+-- pokazywanie/ukrywanie UI oraz wiersze keybindow w Config.
 -- ==========================================================================
+
+local _S = {}
 --Note: dont use notes
 local Store = {} -- dawne zmienne lokalne (limit Lua: 200)
 local Players = game:GetService("Players")
@@ -84,37 +87,37 @@ do
     end
 end
 Store.RENDER_BIND_NAME = "DUELS_LockOnCamera"
-local hotkeyEnabled = false
-local lockActive = false
-local lockedTarget = nil
-local lockedHumanoid = nil
-local selectedPlayer = nil
-local autoClickEnabled = false
-local targetVisibleNow = false
-local showRank = false
-local showWins = false
-local notificationsEnabled = true
-local inventoryEnabled = false
-local scrapEnabled = false
+_S.hotkeyEnabled = false
+_S.lockActive = false
+_S.lockedTarget = nil
+_S.lockedHumanoid = nil
+_S.selectedPlayer = nil
+_S.autoClickEnabled = false
+_S.targetVisibleNow = false
+_S.showRank = false
+_S.showWins = false
+_S.notificationsEnabled = true
+_S.inventoryEnabled = false
+_S.scrapEnabled = false
 Store.SCRAP_COLOR = Color3.fromRGB(255, 230, 80)
 Store.SCRAP_NAMES = {
     ["clothpile"] = "Cloth",
     ["scrappile"] = "Metal",
     ["woodpile"] = "Wood",
 }
-local simonEnabled = true
+_S.simonEnabled = true
 Store.objectNamesEnabled = false
 Store.OBJECT_NAMES_RADIUS = 100
 Store.OBJECT_NAMES_MAX = 40
 Store.OBJECT_NAMES_COLOR = Color3.fromRGB(170, 215, 255)
-local minesEnabled = false
+_S.minesEnabled = false
 Store.MINE_ZONE_TRANSPARENCY = 0.8
-local autoSplitSecondEnabled = false
+_S.autoSplitSecondEnabled = false
 Store.SPLIT_CLICK_LEAD = 0.005
 Store.setSplitCommandTarget = nil
 Store.clearSplitCommandTarget = nil
-local refreshRoleHighlights
-local clearScrapHighlights
+-- local refreshRoleHighlights  -- przeniesione do wspolnego stanu _S (ustawiane w czesci Logic)
+-- local clearScrapHighlights  -- przeniesione do wspolnego stanu _S (ustawiane w czesci Logic)
 local uiState = {
     themeName = "Graphite",
     titleGradientEnabled = true, nextDayAnimation = true,
@@ -212,8 +215,8 @@ uiState.mobilePanelHidden = false
 uiState.mobilePanelPos = nil
 uiState.mobileBindsForce = false
 uiState.mobileBindsParsed = nil
-local roleEnabled = true
-local highlightAllEnabled = false
+_S.roleEnabled = true
+_S.highlightAllEnabled = false
 Store.ALL_COLOR = Color3.fromRGB(235, 235, 255)
 Store.FORCEFIELD_COLOR = Color3.fromRGB(60, 150, 255)
 Store.SEEKER_COLOR = Color3.fromRGB(255, 150, 0)
@@ -259,8 +262,8 @@ local function trackGameState(targetPlayer)
         end
         local old = gameStateCache[targetPlayer]
         gameStateCache[targetPlayer] = state
-        if old ~= state and refreshRoleHighlights then
-            pcall(refreshRoleHighlights)
+        if old ~= state and _S.refreshRoleHighlights then
+            pcall(_S.refreshRoleHighlights)
         end
     end
     local function watchObject(object)
@@ -314,7 +317,7 @@ isIgnoredByGameState = function(humanoid)
 end
 end
 local blacklist = {}
-local useBlacklist = true
+_S.useBlacklist = true
 uiState.teamMode = false
 uiState.rootSizeOn = false
 uiState.rootSize = 12 -- adjustable hitbox size, matching main.lua's default
@@ -1312,7 +1315,7 @@ local function isBlacklisted(targetPlayer, ignoreUseToggle)
     if not ignoreUseToggle and uiState.isTeammate(targetPlayer) then
         return true
     end
-    if not useBlacklist and not ignoreUseToggle then
+    if not _S.useBlacklist and not ignoreUseToggle then
         return false
     end
     return blacklist[targetPlayer.Name:lower()] == true
@@ -8682,7 +8685,7 @@ do
     end
 end
 local hotkeyButton, updateHotkey =
-    createToggle("Aim lock", 5, hotkeyEnabled, uiState.combatGroups.pvp,
+    createToggle("Aim lock", 5, _S.hotkeyEnabled, uiState.combatGroups.pvp,
         "Toggles the FOV circle with the key in the box. A picked target is always aimed, even outside the circle.")
 uiState.attachKeyBox(hotkeyButton, "aimKey", "Aim lock")
 Store.clickButton, Store.updateClick = nil, nil
@@ -8779,7 +8782,7 @@ do
         return button, update
     end
     uiState.aimBehindWall = false
-    Store.clickButton, Store.updateClick = makeAimChip("Auto Shoot", 1, autoClickEnabled,
+    Store.clickButton, Store.updateClick = makeAimChip("Auto Shoot", 1, _S.autoClickEnabled,
         "Clicks every frame while Aim lock has a visible (green) target: Pistol (hand/backpack) or Knife (hand only).")
     uiState.aimBehindWallButton, uiState.aimBehindWallUpdate = makeAimChip(
         "Wall-Check", 2, false,
@@ -9659,11 +9662,11 @@ for index, color in ipairs(Store.PALETTE) do
                         if paletteSlot.swatch then
                 paletteSlot.swatch.BackgroundColor3 = color
             end
-                                    if refreshRoleHighlights then
-                refreshRoleHighlights()
+                                    if _S.refreshRoleHighlights then
+                _S.refreshRoleHighlights()
             end
-            if clearScrapHighlights then
-                clearScrapHighlights()
+            if _S.clearScrapHighlights then
+                _S.clearScrapHighlights()
             end
                         saveSettings()
         end
@@ -9706,11 +9709,11 @@ do
                 slot.swatch.BackgroundColor3 = color
             end
                         if final then
-                if refreshRoleHighlights then
-                    refreshRoleHighlights()
+                if _S.refreshRoleHighlights then
+                    _S.refreshRoleHighlights()
                 end
-                if clearScrapHighlights then
-                    clearScrapHighlights()
+                if _S.clearScrapHighlights then
+                    _S.clearScrapHighlights()
                 end
                 saveSettings()
             end
@@ -9893,8 +9896,8 @@ do
             button.Activated:Connect(function()
                 uiState.dangerOpts[key] = not uiState.dangerOpts[key]
                 update(uiState.dangerOpts[key])
-                if refreshRoleHighlights then
-                    refreshRoleHighlights()
+                if _S.refreshRoleHighlights then
+                    _S.refreshRoleHighlights()
                 end
                 saveSettings()
             end)
@@ -9903,8 +9906,8 @@ do
             for key, update in pairs(updates) do
                 update(uiState.dangerOpts[key])
             end
-            if refreshRoleHighlights then
-                refreshRoleHighlights()
+            if _S.refreshRoleHighlights then
+                _S.refreshRoleHighlights()
             end
         end
     end -- konfiguracja idzie pod przelacznikami (Hearts, Rank, ...) w panelu
@@ -9983,8 +9986,8 @@ do
         boxUpdate(uiState.hlBox)
         refreshGlowVisibility()
         styleChanged()
-        if refreshRoleHighlights then
-            refreshRoleHighlights()
+        if _S.refreshRoleHighlights then
+            _S.refreshRoleHighlights()
         end
         saveSettings()
     end)
@@ -10007,8 +10010,8 @@ do
         glowUpdate(uiState.hlGlow)
         refreshGlowVisibility()
         styleChanged()
-        if refreshRoleHighlights then
-            refreshRoleHighlights()
+        if _S.refreshRoleHighlights then
+            _S.refreshRoleHighlights()
         end
         saveSettings()
     end)
@@ -10027,8 +10030,8 @@ do
         function(v) uiState.nameSize = v end,
         function(v) return tostring(math.floor(v + 0.5)) end,
         function()
-            if refreshRoleHighlights then
-                refreshRoleHighlights()
+            if _S.refreshRoleHighlights then
+                _S.refreshRoleHighlights()
             end
         end,
         "Text size of the name shown above highlighted players.", cfg)
@@ -10107,8 +10110,8 @@ do
         uiState.nameMatchColor = not uiState.nameMatchColor
         matchUpdate(uiState.nameMatchColor)
         refreshColorRow()
-        if refreshRoleHighlights then
-            refreshRoleHighlights()
+        if _S.refreshRoleHighlights then
+            _S.refreshRoleHighlights()
         end
         saveSettings()
     end)
@@ -10151,8 +10154,8 @@ do
         matchUpdate(true)
         refreshColorRow()
         styleChanged()
-        if refreshRoleHighlights then
-            refreshRoleHighlights()
+        if _S.refreshRoleHighlights then
+            _S.refreshRoleHighlights()
         end
         saveSettings()
     end)
@@ -10179,7 +10182,7 @@ local function relayoutNotifications()
     end
 end
 function notify(text, textColor)
-        if not notificationsEnabled then
+        if not _S.notificationsEnabled then
         return
     end
     local index = #activeNotifications + 1
@@ -10792,3 +10795,46 @@ do
     end
     refresh()
 end
+
+-- ==========================================================================
+-- API dla czesci Logic (zwracane przez loadstring)
+-- ==========================================================================
+return {
+    _S = _S,
+    Store = Store,
+    Players = Players,
+    UserInputService = UserInputService,
+    RunService = RunService,
+    VirtualInputManager = VirtualInputManager,
+    ContextActionService = ContextActionService,
+    TweenService = TweenService,
+    player = player,
+    playerGui = playerGui,
+    FontKit = FontKit,
+    uiState = uiState,
+    hasForceField = hasForceField,
+    isIgnoredByGameState = isIgnoredByGameState,
+    blacklist = blacklist,
+    getColorForKey = getColorForKey,
+    setColorForKey = setColorForKey,
+    saveSettings = saveSettings,
+    isBlacklisted = isBlacklisted,
+    gui = gui,
+    COLORS = COLORS,
+    onRepaint = onRepaint,
+    addCorner = addCorner,
+    addDepth = addDepth,
+    addStroke = addStroke,
+    addHover = addHover,
+    addPressEffect = addPressEffect,
+    frame = frame,
+    stroke = stroke,
+    titleLabel = titleLabel,
+    islandGui = islandGui,
+    groups = groups,
+    createToggle = createToggle,
+    hotkeyButton = hotkeyButton,
+    updateHotkey = updateHotkey,
+    notify = notify,
+    notifyToggle = notifyToggle,
+}
