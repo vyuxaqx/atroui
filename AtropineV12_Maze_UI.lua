@@ -3165,7 +3165,7 @@ local islandFrame = Instance.new("Frame")
 islandFrame.Name = "Island"
 islandFrame.AnchorPoint = Vector2.new(0.5, 0)
 islandFrame.Position = UDim2.new(0.5, 0, 0, 8)
-islandFrame.Size = UDim2.new(0, 680, 0, 26)
+islandFrame.Size = UDim2.new(0, 840, 0, 26)
 islandFrame.BackgroundColor3 = COLORS.panel
 islandFrame.BackgroundTransparency = 0.2
 islandFrame.BorderSizePixel = 0
@@ -3383,11 +3383,26 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
 ;(function()
     local Workspace = game:GetService("Workspace")
     local statsHolder = uiState.islandStats
-    local COLUMNS = 7 -- Next Day, Alive, Time, Keys, Country, Ping, FPS
+    local COLUMNS = 9 -- Next Day, Alive, Time, Keys, Country, Ping, FPS, Plan, Expires
+    -- Szersze kolumny dla "Plan:" i "Expires:" (data YYYY-MM-DD), reszta po rowno.
+    local COLUMN_WEIGHTS = { 1, 1, 1, 1, 1, 1, 1, 1.45, 2.10 }
+    local COLUMN_POS, COLUMN_SIZE = {}, {}
+    do
+        local total = 0
+        for _, weight in ipairs(COLUMN_WEIGHTS) do
+            total += weight
+        end
+        local acc = 0
+        for i, weight in ipairs(COLUMN_WEIGHTS) do
+            COLUMN_POS[i] = acc / total
+            COLUMN_SIZE[i] = weight / total
+            acc += weight
+        end
+    end
     local function makeLabel(column)
         local label = Instance.new("TextLabel")
-        label.Position = UDim2.new((column - 1) / COLUMNS, 0, 0, 0)
-        label.Size = UDim2.new(1 / COLUMNS, 0, 1, 0)
+        label.Position = UDim2.new(COLUMN_POS[column], 0, 0, 0)
+        label.Size = UDim2.new(COLUMN_SIZE[column], 0, 1, 0)
         label.BackgroundTransparency = 1
         label.FontFace = FontKit.Medium
         label.TextSize = 12
@@ -3408,8 +3423,8 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
     local function makeIconLabel(column, name)
         local cell = Instance.new("Frame")
         cell.Name = "Island" .. name
-        cell.Position = UDim2.new((column - 1) / COLUMNS, 0, 0, 0)
-        cell.Size = UDim2.new(1 / COLUMNS, 0, 1, 0)
+        cell.Position = UDim2.new(COLUMN_POS[column], 0, 0, 0)
+        cell.Size = UDim2.new(COLUMN_SIZE[column], 0, 1, 0)
         cell.BackgroundTransparency = 1
         cell.ZIndex = 12
         cell.Active = false
@@ -3458,6 +3473,8 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
     local countryCol = makeIconLabel(5, "Country")
     local pingCol = makeIconLabel(6, "Ping")
     local fpsLabel = makeLabel(7)
+    local planLabel = makeLabel(8)
+    local expiryLabel = makeLabel(9)
 
     local dayLabel = dayCol.label
     local aliveLabel = aliveCol.label
@@ -3475,7 +3492,7 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
     }
     -- bardzo cienkie linie oddzielajace kolumny (spacing od gory i dolu)
     for i = 1, COLUMNS - 1 do
-        uiState.addIslandColumnDivider(i / COLUMNS)
+        uiState.addIslandColumnDivider(COLUMN_POS[i + 1])
     end
 
     dayLabel.Text = ""
@@ -3485,6 +3502,8 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
     countryLabel.Text = "Country: —"
     pingLabel.Text = "Ping: —"
     fpsLabel.Text = "FPS: —"
+    planLabel.Text = "Plan: —"
+    expiryLabel.Text = "Expires: —"
 
     local function colored(title, value)
         local valueText = '<font color="#' .. COLORS.accent:ToHex() .. '"><b>' .. value .. '</b></font>'
@@ -3558,6 +3577,27 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
         s = s:gsub("<", "&lt;")
         s = s:gsub(">", "&gt;")
         return s
+    end
+    -- Plan klucza i data wygasniecia: ladowane tylko raz z globalnych zmiennych
+    -- JD_IS_PREMIUM / JD_EXPIRES_AT. Discord username celowo pominiety.
+    do
+        local planValue = JD_IS_PREMIUM and "Premium" or "Standard"
+        local expiryValue = "Lifetime"
+        local expiresAt = JD_EXPIRES_AT
+        local timestamp
+        if type(expiresAt) == "number" then
+            timestamp = expiresAt
+        elseif type(expiresAt) == "string" then
+            timestamp = tonumber(expiresAt)
+        end
+        if timestamp and timestamp > 0 then
+            local ok, formatted = pcall(os.date, "%Y-%m-%d", timestamp)
+            if ok and formatted then
+                expiryValue = formatted
+            end
+        end
+        planLabel.Text = colored("Plan:", escapeRich(planValue))
+        expiryLabel.Text = colored("Expires:", escapeRich(expiryValue))
     end
     local function readKeysValue()
         local ok, text = pcall(function()
@@ -3732,6 +3772,8 @@ uiState.tabActiveText = uiState.contrastText(COLORS.panel)
             entry.col.icon.ImageColor3 = COLORS.muted
         end
         fpsLabel.TextColor3 = COLORS.muted
+        planLabel.TextColor3 = COLORS.muted
+        expiryLabel.TextColor3 = COLORS.muted
         lastDayText, lastTimeText, lastKeysText, lastAliveText = nil, nil, nil, nil
         lastCountryText = nil
         renderMain()
